@@ -50,6 +50,8 @@
 
 // The control socket's game state is one json! literal deeper than the macro's default limit.
 #![recursion_limit = "512"]
+// A release build on Windows opens no console window beside the game; debug builds and tests keep theirs.
+#![cfg_attr(all(windows, not(debug_assertions), not(test)), windows_subsystem = "windows")]
 
 // Windows live in src/ui/ and map effects in src/fx/; the globs keep their paths `crate::<module>`.
 mod fx;
@@ -5932,7 +5934,29 @@ fn set_langtype(connection: Option<&rustnarok_client::clientinfo::Connection>) {
     net::set_langtype(langtype);
 }
 
+/// A release build on Windows has no console of its own: started from a terminal, it writes its messages there. Output
+/// already sent elsewhere (drive.py's and the MCP's log files) stays there.
+#[cfg(all(windows, not(debug_assertions), not(test)))]
+fn attach_parent_console() {
+    const STD_ERROR_HANDLE: u32 = -12i32 as u32;
+    const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetStdHandle(handle: u32) -> *mut std::ffi::c_void;
+        fn AttachConsole(process: u32) -> i32;
+    }
+    // Both only read or set this process's standard handles. Without a terminal (started from Explorer) the attach
+    // fails and the messages go nowhere; crash.log still has every panic.
+    unsafe {
+        if GetStdHandle(STD_ERROR_HANDLE).is_null() {
+            AttachConsole(ATTACH_PARENT_PROCESS);
+        }
+    }
+}
+
 fn main() {
+    #[cfg(all(windows, not(debug_assertions), not(test)))]
+    attach_parent_console();
     std::sync::LazyLock::force(&START);
     // Every panic, also a caught one (a packet skipped), goes to crash.log in the settings folder with its backtrace:
     // a bundled app's stderr goes nowhere. Over 1 MB it moves to crash.log.old, so a stream of unreadable packets
