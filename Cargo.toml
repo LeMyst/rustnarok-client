@@ -6,6 +6,10 @@ license = "MIT OR Apache-2.0"
 # Plain `cargo run` starts the client, not the dev MCP server in src/bin.
 default-run = "rustnarok-client"
 
+[features]
+# Doram in character creation (the race choice). Without it the window makes humans only.
+doram = []
+
 [dependencies]
 arboard = { version = "3.4", default-features = false }
 bytemuck = { version = "1", features = ["derive"] }

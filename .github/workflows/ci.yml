@@ -23,4 +23,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release
       - run: cargo test --release
+      # Character creation with the doram race.
+      - run: cargo test --release --features doram --bin rustnarok-client char_make
       - run: cargo clippy --release --all-targets -- -D warnings

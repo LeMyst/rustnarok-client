@@ -1,5 +1,6 @@
 //! Character creation of 2018+ clients (make_character_ver2): race, gender, hairstyle and hair color with the
 //! character turning on its pedestal, and the name; behind it, the client's blurred picture of the select screen.
+//! Doram are offered only by a build with the `doram` feature; without it the window makes humans only.
 
 use rustnarok_client::grf::Grf;
 use rustnarok_client::lua::LookTables;
@@ -20,7 +21,10 @@ const TITLE_COLOR: [u8; 3] = [0x5F, 0x5F, 0x5F];
 /// The window sits 70 px above the middle.
 const ABOVE_MIDDLE: f32 = 70.0;
 const CLOSE: [f32; 2] = [768.0, 9.0];
-const RACES: [[f32; 2]; 2] = [[21.0, 36.0], [21.0, 202.0]];
+/// The doram race panel, only in a build with the `doram` feature.
+const DORAM: bool = cfg!(feature = "doram");
+/// The race panels: human and doram, or the human alone halfway down the column.
+const RACES: &[[f32; 2]] = if DORAM { &[[21.0, 36.0], [21.0, 202.0]] } else { &[[21.0, 119.0]] };
 const RACE_SIZE: [f32; 2] = [364.0, 166.0];
 /// Inside a race panel: its name on the chip, the description, and where its figure stands.
 const RACE_TITLE: [f32; 2] = [45.0, 22.0];
@@ -198,7 +202,7 @@ impl Make {
     fn dress(&mut self, grf: &Grf, tables: &LookTables) {
         self.figures = [
             SpriteSet::player(grf, &self.look(RACE_JOBS[0], 1, 0), tables),
-            SpriteSet::player(grf, &self.look(RACE_JOBS[1], 1, 0), tables),
+            DORAM.then(|| SpriteSet::player(grf, &self.look(RACE_JOBS[1], 1, 0), tables)).flatten(),
             SpriteSet::player(grf, &self.look(self.job(), self.hair, self.color), tables),
         ];
     }
@@ -234,7 +238,7 @@ impl Make {
 
     pub fn hit(&self, cursor: [f32; 2]) -> Option<Hit> {
         let inside = |place: [f32; 2], size: [f32; 2]| contains(Self::at(place), size, cursor);
-        if let Some(race) = (0..2).find(|&race| inside(RACES[race], RACE_SIZE)) {
+        if let Some(race) = RACES.iter().position(|&place| inside(place, RACE_SIZE)) {
             return Some(Hit::Race(race));
         }
         if let Some(gender) = (0..2).find(|&gender| inside(GENDERS[gender], [62.0, 25.0])) {
@@ -320,21 +324,22 @@ impl Make {
         layer.texts.push((message(TITLE_MESSAGE).to_owned(), Self::at(TITLE), TITLE_COLOR));
 
         // The races, each with its figure standing on the panel's pedestal.
-        for race in 0..2 {
+        for (race, &place) in RACES.iter().enumerate() {
             let panel = &assets.races[race][usize::from(self.doram == (race == 1))];
-            layer.sprites.push((panel, Self::at(RACES[race]), panel.size));
-            layer.texts.push((message(RACE_MESSAGES[race]).to_owned(), Self::at(offset(RACES[race], RACE_TITLE)), WHITE));
+            layer.sprites.push((panel, Self::at(place), panel.size));
+            layer.texts.push((message(RACE_MESSAGES[race]).to_owned(), Self::at(offset(place, RACE_TITLE)), WHITE));
             let lines = crate::window::wrap(font, message(RACE_DESCRIPTIONS[race]), RACE_TEXT_WIDTH, 4);
             for (row, line) in lines.into_iter().enumerate() {
-                layer.texts.push((line.trim_start().to_owned(), Self::at(offset(RACES[race], [RACE_TEXT[0], RACE_TEXT[1] + row as f32 * 15.0])), DESCRIPTION));
+                layer.texts.push((line.trim_start().to_owned(), Self::at(offset(place, [RACE_TEXT[0], RACE_TEXT[1] + row as f32 * 15.0])), DESCRIPTION));
             }
         }
         let figure_sprites = |index: usize, feet: [f32; 2]| {
             let figure = self.figures[index].as_ref();
             poses[index].iter().flatten().filter_map(move |(key, position, size, _)| Some((figure?.texture(*key), offset(feet, *position), *size)))
         };
-        layer.sprites.extend(figure_sprites(0, Self::at(offset(RACES[0], RACE_FEET))));
-        layer.sprites.extend(figure_sprites(1, Self::at(offset(RACES[1], RACE_FEET))));
+        for (race, &place) in RACES.iter().enumerate() {
+            layer.sprites.extend(figure_sprites(race, Self::at(offset(place, RACE_FEET))));
+        }
 
         // Gender, the turning preview and the name.
         for gender in 0..2 {
@@ -446,6 +451,17 @@ mod tests {
         assert_eq!(make.hit(inside(BACK)), Some(Hit::Back));
         assert_eq!(make.hit(inside(CLOSE)), Some(Hit::Close));
         assert_eq!(make.hit(inside(GENDERS[1])), Some(Hit::Gender(1)));
-        assert_eq!(make.hit(inside(RACES[1])), Some(Hit::Race(1)));
+    }
+
+    #[test]
+    fn offers_doram_only_with_the_feature() {
+        // The human panel is always there (higher up, or alone in the middle of the column); the doram one below it
+        // only in a build with the `doram` feature.
+        let make = Make::blank(2);
+        let inside = |place: [f32; 2]| offset(Make::at(place), [2.0, 2.0]);
+        assert_eq!(RACES.len(), if DORAM { 2 } else { 1 });
+        assert_eq!(make.hit(inside([21.0, 119.0])), Some(Hit::Race(0)));
+        assert_eq!(make.hit(inside([21.0, 296.0])), DORAM.then_some(Hit::Race(1)));
+        assert_eq!(make.job(), 0);
     }
 }

@@ -102,7 +102,7 @@ against `main`.
 
 | Area | What's there |
 |---|---|
-| 🔐 **Login to map** | The 2018+ login window (saved ID), server select, character select with sprites and the 4-digit PIN pad, moving and renaming characters, character creation (doram included) and deletion with its birthdate check, the loading screen. |
+| 🔐 **Login to map** | The 2018+ login window (saved ID), server select, character select with sprites and the 4-digit PIN pad, moving and renaming characters, character creation (doram with the `doram` feature) and deletion with its birthdate check, the loading screen. |
 | 🌍 **The world** | GND ground with lightmaps, RSW models (RSM 1.x), water, GAT walkability, weather (snow, cherry blossoms, leaves, clouds, fog, fireworks), the camera (right drag turns, wheel zooms), cursors, the minimap with NPC marks and party members, the world map. |
 | 🧙 **Characters** | Players with heads, headgear, weapons, shields and garments; monsters, NPCs, pets and warp portals; walking, sitting, emotions, spirit spheres and coins, pushcarts; HP/SP bars, names with party, guild, position and emblem on pointing, chat bubbles, cast bars, the MVP banner. |
 | ⚔️ **Combat and skills** | Attacking with reach checks, damage numbers of every kind, death; the skill window and hotkeys, casting with targets, status icons, effects (STR animations, moving textures and sprites, cylinders, sprite animations, camera shakes), skills' units on the ground (Fire Wall, Safety Wall, Pneuma, warp portals, traps), Warp Portal's destination list, Auto Spell and Shadow Spell. |
@@ -273,6 +273,8 @@ Then build and play:
 ```bash
 cargo run --release
 ```
+
+Character creation makes humans only; `cargo run --release --features doram` offers the Doram race too.
 
 `tools/bundle.sh` builds `Ragnarok.app`. Like the official client, the app goes next to data.grf (and the data,
 System and BGM folders). Started from Finder, it works in its own folder.
