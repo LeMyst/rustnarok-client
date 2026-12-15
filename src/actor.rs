@@ -661,12 +661,27 @@ pub fn chosen_body<'a>(style: u16, costume: &'a str, normal: &'a str, present: b
     if second_outfit(style) && present { costume } else { normal }
 }
 
+/// Human hair styles 1 to 12 by sex (male, female): the number of their head sprite and dye palettes. The data's
+/// character creation pictures show it: img_hairstyle07 is the male head 6_남, and each palette dyes the head with
+/// its own number evenly. Styles from 13 on, and the Doram ones, are the file of the same number.
+const HAIR_FILES: [[u16; 12]; 2] = [[2, 1, 7, 5, 4, 3, 6, 8, 9, 10, 12, 11], [2, 4, 7, 1, 5, 3, 6, 12, 10, 9, 11, 8]];
+
+/// The head sprite and dye palette number of a look's hair style.
+pub fn hair_file(look: &Look) -> u16 {
+    // ponytail: there is no head sprite 0; rathena allows hair 0, so show the first style.
+    let hair = look.hair.max(1);
+    if is_doram(look.job) {
+        return hair;
+    }
+    HAIR_FILES[usize::from(look.sex == 0)].get(usize::from(hair) - 1).copied().unwrap_or(hair)
+}
+
 /// A character's head alone, in their hair colour: the first standing frame facing front (the big minimap's player).
 pub fn head_image(grf: &Grf, look: &Look) -> Option<RgbaImage> {
     let sex = if look.sex == 0 { "여" } else { "남" };
     let race = if is_doram(look.job) { "도람족" } else { "인간족" };
     let palettes = if is_doram(look.job) { "data\\palette\\도람족\\머리" } else { "data\\palette\\머리" };
-    let hair = look.hair.max(1);
+    let hair = hair_file(look);
     let path = format!("data\\sprite\\{race}\\머리통\\{sex}\\{hair}_{sex}");
     let spr = Spr::parse(&grf.read(&format!("{path}.spr")).ok()?).ok()?;
     let act = Act::parse(&grf.read(&format!("{path}.act")).ok()?).ok()?;
@@ -971,8 +986,7 @@ impl SpriteSet {
         };
         // Color 0 is the sprite's own palette.
         let dye = |path: String, color: u16| -> Option<Rc<Palette>> { (color > 0).then(|| palette_file(grf, &path))? };
-        // ponytail: there is no head sprite 0; rathena allows hair 0, so show the first style.
-        let hair = look.hair.max(1);
+        let hair = hair_file(look);
         let files = body_files(job, look.sex != 0, look.clothes_color, look.body)?;
         let costume = load(files.sprite.clone(), dye(files.dye.clone(), look.clothes_color), Part::Body);
         let body = match &files.fallback {
@@ -3557,6 +3571,21 @@ mod tests {
         assert_eq!(poring.bar_hp(40, now + ms(499)), Some(0));
         assert_eq!(poring.bar_hp(40, now + ms(500)), None);
         assert_eq!(poring.bar_hp(40, now + ms(3000)), None);
+    }
+
+    #[test]
+    fn human_hair_styles_1_to_12_have_files_of_other_numbers() {
+        let file = |hair, sex, job| hair_file(&Look { hair, sex, job, ..Look::default() });
+        // The creation window's pictures 7 and 12 (male), and 4 and 8 (female).
+        assert_eq!([file(7, 1, 0), file(12, 1, 0), file(4, 0, 0), file(8, 0, 0)], [6, 11, 1, 12]);
+        // Each sex's twelve are the files 1 to 12, each once.
+        for table in HAIR_FILES {
+            let mut files = table;
+            files.sort_unstable();
+            assert_eq!(files, std::array::from_fn(|index| index as u16 + 1));
+        }
+        // 13 and on, and Doram styles, keep their number; hair 0 shows style 1.
+        assert_eq!([file(13, 1, 0), file(23, 0, 4001), file(3, 1, 4218), file(0, 1, 0)], [13, 23, 3, 2]);
     }
 
     #[test]
